@@ -1,0 +1,49 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Theos (roothide)
+        uses: actions/cache@v4
+        with:
+          path: ~/theos-roothide
+          key: theos-roothide-v2
+
+      - name: Install Theos (roothide)
+        env:
+          CI: 'true'
+          THEOS: /home/runner/theos-roothide
+        run: bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/roothide/theos/master/bin/install-theos')"
+
+      - name: Build package (roothide)
+        env:
+          THEOS: /home/runner/theos-roothide
+        run: |
+          make clean || true
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
+          ls -la packages/
+
+      - name: Upload deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wmproxyhide-roothide-deb
+          path: packages/*.deb
+
+      - name: Publish ci-latest
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ci-latest
+          name: ci-latest
+          make_latest: 'false'
+          files: |
+            packages/*.deb
