@@ -1,6 +1,6 @@
 Package: com.wallmark.wmproxyhide
 Name: wmproxyhide
-Version: 1.0.3
+Version: 1.0.4
 Architecture: iphoneos-arm64e
 Description: Hide system/Wi-Fi proxy settings from Walmart and anti-fraud SDKs without modifying app/SDK __TEXT
 Maintainer: kanahei
