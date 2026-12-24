@@ -2,11 +2,10 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <CFNetwork/CFNetwork.h>
 #import <SystemConfiguration/SystemConfiguration.h>
+#import <substrate.h>
 #import <dlfcn.h>
 #import <execinfo.h>
 #import <string.h>
-
-extern void MSHookFunction(void *symbol, void *replace, void **result);
 
 static __thread int g_proxy_depth = 0;
 static __thread BOOL g_proxy_hold = NO;
@@ -142,9 +141,8 @@ static CFPropertyListRef hook_CFPreferencesCopyAppValue(CFStringRef key, CFStrin
     return r;
 }
 
-__attribute__((constructor))
-static void wmproxyhide_init(void) {
-    pdebug("wmproxyhide_init start (direct MSHookFunction)");
+%ctor {
+    pdebug("wmproxyhide_init start (Tweak.x %ctor)");
 
     void *cf = dlopen("/System/Library/Frameworks/CFNetwork.framework/CFNetwork", RTLD_NOW);
     void *sc = dlopen("/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration", RTLD_NOW);
