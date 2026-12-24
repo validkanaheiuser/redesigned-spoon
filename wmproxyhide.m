@@ -6,8 +6,7 @@
 #import <execinfo.h>
 #import <string.h>
 
-typedef void (*MSHookFunction_t)(void *sym, void *rep, void **orig);
-static MSHookFunction_t g_MSHook = NULL;
+extern void MSHookFunction(void *symbol, void *replace, void **result);
 
 static __thread int g_proxy_depth = 0;
 static __thread BOOL g_proxy_hold = NO;
@@ -145,15 +144,7 @@ static CFPropertyListRef hook_CFPreferencesCopyAppValue(CFStringRef key, CFStrin
 
 __attribute__((constructor))
 static void wmproxyhide_init(void) {
-    void *ms = dlsym(RTLD_DEFAULT, "MSHookFunction");
-    if (!ms) {
-        void *h = dlopen("/usr/lib/libellekit.dylib", RTLD_NOW | RTLD_NOLOAD);
-        if (!h) h = dlopen("/usr/lib/libellekit.dylib", RTLD_NOW);
-        if (h) ms = dlsym(h, "MSHookFunction");
-    }
-    g_MSHook = (MSHookFunction_t)ms;
-    pdebug("wmproxyhide_init start");
-    if (!g_MSHook) { pdebug("g_MSHook NULL"); return; }
+    pdebug("wmproxyhide_init start (direct MSHookFunction)");
 
     void *cf = dlopen("/System/Library/Frameworks/CFNetwork.framework/CFNetwork", RTLD_NOW);
     void *sc = dlopen("/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration", RTLD_NOW);
@@ -171,6 +162,6 @@ static void wmproxyhide_init(void) {
     for (size_t i = 0; i < sizeof(hooks)/sizeof(hooks[0]); i++) {
         void *p = hooks[i].hdl ? dlsym(hooks[i].hdl, hooks[i].sym) : NULL;
         if (!p) p = dlsym(RTLD_DEFAULT, hooks[i].sym);
-        if (p) g_MSHook(p, hooks[i].rep, hooks[i].orig);
+        if (p) MSHookFunction(p, hooks[i].rep, hooks[i].orig);
     }
 }
