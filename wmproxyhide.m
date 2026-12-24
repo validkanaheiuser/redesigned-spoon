@@ -52,6 +52,15 @@ static BOOL should_hide_proxy_for_stack(const void *ra) {
     return NO;
 }
 
+static void pdebug(const char *msg) {
+    NSString *p = [NSTemporaryDirectory() stringByAppendingPathComponent:@"wmproxyhide.log"];
+    FILE *f = fopen(p.UTF8String, "a");
+    if (f) {
+        fprintf(f, "%s\n", msg);
+        fclose(f);
+    }
+}
+
 static BOOL enter_proxy_gate(const void *ra) {
     if (g_proxy_depth == 0) {
         g_proxy_hold = should_hide_proxy_for_stack(ra);
@@ -75,6 +84,7 @@ static BOOL key_is_proxy(CFStringRef key) {
 static CFDictionaryRef (*orig_CFNetworkCopySystemProxySettings)(void) = NULL;
 static CFDictionaryRef hook_CFNetworkCopySystemProxySettings(void) {
     BOOL hide = enter_proxy_gate(__builtin_return_address(0));
+    pdebug(hide ? "CFNetworkCopySystemProxySettings: HIDE" : "CFNetworkCopySystemProxySettings: PASS");
     CFDictionaryRef r = hide ? (CFDictionaryRef)CFBridgingRetain(@{})
                              : orig_CFNetworkCopySystemProxySettings();
     leave_proxy_gate();
@@ -102,6 +112,7 @@ static CFDictionaryRef hook_SCDynamicStoreCopyProxies(void *store) {
 static CFDictionaryRef (*orig_SCDynamicStoreCopyProxiesWithOptions)(void *, CFDictionaryRef) = NULL;
 static CFDictionaryRef hook_SCDynamicStoreCopyProxiesWithOptions(void *store, CFDictionaryRef options) {
     BOOL hide = enter_proxy_gate(__builtin_return_address(0));
+    pdebug(hide ? "SCDynamicStoreCopyProxiesWithOptions: HIDE" : "SCDynamicStoreCopyProxiesWithOptions: PASS");
     CFDictionaryRef r = hide ? (CFDictionaryRef)CFBridgingRetain(@{})
                              : orig_SCDynamicStoreCopyProxiesWithOptions(store, options);
     leave_proxy_gate();
@@ -141,7 +152,8 @@ static void wmproxyhide_init(void) {
         if (h) ms = dlsym(h, "MSHookFunction");
     }
     g_MSHook = (MSHookFunction_t)ms;
-    if (!g_MSHook) return;
+    pdebug("wmproxyhide_init start");
+    if (!g_MSHook) { pdebug("g_MSHook NULL"); return; }
 
     void *cf = dlopen("/System/Library/Frameworks/CFNetwork.framework/CFNetwork", RTLD_NOW);
     void *sc = dlopen("/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration", RTLD_NOW);
