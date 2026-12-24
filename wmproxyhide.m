@@ -137,22 +137,28 @@ static void wmproxyhide_init(void) {
     void *ms = dlsym(RTLD_DEFAULT, "MSHookFunction");
     if (!ms) {
         void *h = dlopen("/usr/lib/libellekit.dylib", RTLD_NOW | RTLD_NOLOAD);
+        if (!h) h = dlopen("/usr/lib/libellekit.dylib", RTLD_NOW);
         if (h) ms = dlsym(h, "MSHookFunction");
     }
     g_MSHook = (MSHookFunction_t)ms;
     if (!g_MSHook) return;
 
-    struct { const char *sym; void *rep; void **orig; } hooks[] = {
-        { "CFNetworkCopySystemProxySettings", (void *)hook_CFNetworkCopySystemProxySettings, (void **)&orig_CFNetworkCopySystemProxySettings },
-        { "CFNetworkCopyProxiesForURL", (void *)hook_CFNetworkCopyProxiesForURL, (void **)&orig_CFNetworkCopyProxiesForURL },
-        { "SCDynamicStoreCopyProxies", (void *)hook_SCDynamicStoreCopyProxies, (void **)&orig_SCDynamicStoreCopyProxies },
-        { "SCDynamicStoreCopyProxiesWithOptions", (void *)hook_SCDynamicStoreCopyProxiesWithOptions, (void **)&orig_SCDynamicStoreCopyProxiesWithOptions },
-        { "SCDynamicStoreCopyValue", (void *)hook_SCDynamicStoreCopyValue, (void **)&orig_SCDynamicStoreCopyValue },
-        { "CFPreferencesCopyValue", (void *)hook_CFPreferencesCopyValue, (void **)&orig_CFPreferencesCopyValue },
-        { "CFPreferencesCopyAppValue", (void *)hook_CFPreferencesCopyAppValue, (void **)&orig_CFPreferencesCopyAppValue }
+    void *cf = dlopen("/System/Library/Frameworks/CFNetwork.framework/CFNetwork", RTLD_NOW);
+    void *sc = dlopen("/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration", RTLD_NOW);
+    void *coref = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RTLD_NOW);
+
+    struct { void *hdl; const char *sym; void *rep; void **orig; } hooks[] = {
+        { cf, "CFNetworkCopySystemProxySettings", (void *)hook_CFNetworkCopySystemProxySettings, (void **)&orig_CFNetworkCopySystemProxySettings },
+        { cf, "CFNetworkCopyProxiesForURL", (void *)hook_CFNetworkCopyProxiesForURL, (void **)&orig_CFNetworkCopyProxiesForURL },
+        { sc, "SCDynamicStoreCopyProxies", (void *)hook_SCDynamicStoreCopyProxies, (void **)&orig_SCDynamicStoreCopyProxies },
+        { sc, "SCDynamicStoreCopyProxiesWithOptions", (void *)hook_SCDynamicStoreCopyProxiesWithOptions, (void **)&orig_SCDynamicStoreCopyProxiesWithOptions },
+        { sc, "SCDynamicStoreCopyValue", (void *)hook_SCDynamicStoreCopyValue, (void **)&orig_SCDynamicStoreCopyValue },
+        { coref, "CFPreferencesCopyValue", (void *)hook_CFPreferencesCopyValue, (void **)&orig_CFPreferencesCopyValue },
+        { coref, "CFPreferencesCopyAppValue", (void *)hook_CFPreferencesCopyAppValue, (void **)&orig_CFPreferencesCopyAppValue }
     };
     for (size_t i = 0; i < sizeof(hooks)/sizeof(hooks[0]); i++) {
-        void *p = dlsym(RTLD_DEFAULT, hooks[i].sym);
+        void *p = hooks[i].hdl ? dlsym(hooks[i].hdl, hooks[i].sym) : NULL;
+        if (!p) p = dlsym(RTLD_DEFAULT, hooks[i].sym);
         if (p) g_MSHook(p, hooks[i].rep, hooks[i].orig);
     }
 }
